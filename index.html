@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D AI Snake</title>
+    <!-- CSS -->
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Three.js (3D Rendering) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- TensorFlow.js & Teachable Machine -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <!-- Background Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- UI Overlay container -->
+    <div id="uiContainer" class="glass-overlay">
+        
+        <!-- Headers & Branding -->
+        <header class="app-header">
+            <h1 class="logo glow-text">3D AI <span>SNAKE</span></h1>
+            <div id="userProfile" class="user-profile hidden">
+                <span id="userEmailTxt">user@example.com</span>
+                <button id="logoutBtn" class="btn btn-small btn-secondary">Salir</button>
+            </div>
+        </header>
+
+        <!-- Main Views -->
+        <div class="view-container">
+            
+            <!-- Auth View -->
+            <section id="authView" class="view active glass-card">
+                <h2>Iniciar Sesión</h2>
+                <div class="tabs">
+                    <button class="tab active" data-target="loginForm">Login</button>
+                    <button class="tab" data-target="registerForm">Registro</button>
+                </div>
+                
+                <form id="loginForm" class="auth-form active">
+                    <div class="input-group">
+                        <label>Email</label>
+                        <input type="email" id="loginEmail" required placeholder="tu@email.com">
+                    </div>
+                    <div class="input-group">
+                        <label>Contraseña</label>
+                        <input type="password" id="loginPassword" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Entrar</button>
+                </form>
+
+                <form id="registerForm" class="auth-form hidden">
+                    <div class="input-group">
+                        <label>Email</label>
+                        <input type="email" id="regEmail" required placeholder="tu@email.com">
+                    </div>
+                    <div class="input-group">
+                        <label>Contraseña</label>
+                        <input type="password" id="regPassword" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Crear Cuenta</button>
+                </form>
+                
+                <p id="authMessage" class="message"></p>
+            </section>
+
+            <!-- Menu View -->
+            <section id="menuView" class="view hidden glass-card">
+                <h2>Menú Principal</h2>
+                <div class="menu-actions">
+                    <button id="startBtn" class="btn btn-primary btn-large glow-btn">Jugar Ahora</button>
+                    <div class="input-group difficulty-group">
+                        <label>Velocidad del Juego</label>
+                        <select id="gameSpeedSelect" class="styled-select">
+                            <option value="15">Rápido</option>
+                            <option value="10" selected>Intermedio</option>
+                            <option value="6">Lento</option>
+                            <option value="3">Muy Lento</option>
+                        </select>
+                        <small>IA activa permanentemente. Elige tu reto.</small>
+                    </div>
+                </div>
+
+                <div class="leaderboard-section">
+                    <h3>Top 10 Global 🏆</h3>
+                    <ul id="leaderboardList" class="leaderboard-list">
+                        <li>Cargando...</li>
+                    </ul>
+                </div>
+                <div class="user-history-section">
+                    <h3>Mis Puntajes</h3>
+                    <ul id="historyList" class="history-list">
+                        <li>Cargando...</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Game Loading View -->
+            <section id="loadingView" class="view hidden glass-card">
+                <h2>Cargando Modelo IA & Cámara...</h2>
+                <div class="spinner"></div>
+                <p id="loadingMsg">Por favor, permite el acceso a tu cámara y espera.</p>
+            </section>
+
+            <!-- Game Over View -->
+            <section id="gameOverView" class="view hidden glass-card">
+                <h2 class="alert-text">¡Fin del Juego!</h2>
+                <p>Puntaje Final: <span id="finalScoreVal" class="highlight">0</span></p>
+                <div class="menu-actions">
+                    <button id="retryBtn" class="btn btn-primary btn-large glow-btn">Reintentar</button>
+                    <button id="backToMenuBtn" class="btn btn-secondary">Menú Principal</button>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- HUD (Game Interface) -->
+    <div id="gameHud" class="hud hidden">
+        <div class="hud-top-left">
+            <div class="score-box glass-panel">
+                <span>Puntaje</span>
+                <div id="scoreVal" class="score-value">0</div>
+            </div>
+        </div>
+        <div class="hud-top-right">
+            <div class="ai-box glass-panel">
+                <span>IA Vision</span>
+                <div id="webcam-container"></div>
+                <div class="prediction-info">
+                    Dir: <span id="predictionResult">Ninguna</span> (<span id="predictionProb">0%</span>)
+                </div>
+            </div>
+            <button id="quitBtn" class="btn btn-small btn-danger quit-btn">Terminar Partida</button>
+        </div>
+        <div class="controls-hint">
+            <p>Mueve tu cuerpo/cabeza frente a la cámara, o usa W A S D / Flechas.</p>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ai.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
